@@ -104,9 +104,18 @@ describe("TESTE G — RLS inalterada", () => {
     // - 20261117000028 (Missão "Finalização da VitrinePro": Assunto do
     //   Dia — daily_topics, autorizado pela Cristiane em 2026-11-17 —
     //   entrega-se o ficheiro, NÃO aplicada)
+    // - 20261117000029 (Missão "Integração Portal de Ofertas": tabelas
+    //   portal_*, autorizado pela Cristiane em 2026-11-17 — entrega-se
+    //   o ficheiro, NÃO aplicada)
+    // - 20261117000030 (Missão "Comunidades como rede social":
+    //   community_*, autorizado pela Cristiane em 2026-11-17 —
+    //   entrega-se o ficheiro, NÃO aplicada)
+    // - 20261130000031 (Missão "Ranking & Discovery": tabelas
+    //   ranking_*, autorizado pela Cristiane em 2026-11-30 — entrega-se
+    //   o ficheiro, NÃO aplicada)
     const out = execSync("git status --porcelain supabase/migrations/", { encoding: "utf8" });
     const lines = out.trim().split("\n").filter(Boolean);
-    const allowed = ["PROPOSTA_", "20261007000016_", "20261007000017_", "20261007000018_", "20261007000019_", "20261021000021_", "20261028000022_", "20261117000024_", "20261117000025_", "20261117000026_", "20261117000027_", "20261117000028_"];
+    const allowed = ["PROPOSTA_", "20261007000016_", "20261007000017_", "20261007000018_", "20261007000019_", "20261021000021_", "20261028000022_", "20261117000024_", "20261117000025_", "20261117000026_", "20261117000027_", "20261117000028_", "20261117000029_", "20261117000030_", "20261130000031_"];
     const real = lines.filter((l) => !allowed.some((a) => l.includes(a)));
     assert.strictEqual(real.join("\n"), "", "sem migrations aplicadas nesta tarefa além das autorizadas A10.1");
   });

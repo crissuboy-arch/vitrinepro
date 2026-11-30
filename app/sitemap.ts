@@ -13,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // SEO: /login e /register são páginas de autenticação (noindex) — fora do sitemap.
     { url: `${siteUrl}/pricing`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/explorar`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/destaques`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/destaques/cadastrar`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${siteUrl}/promocoes`, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/orcamentos`, changeFrequency: "daily", priority: 0.8 },
     { url: `${siteUrl}/pedir-orcamento`, changeFrequency: "weekly", priority: 0.8 },

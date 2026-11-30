@@ -14,6 +14,8 @@ interface NavbarProps {
 const NAV_LINKS = [
   { href: "/radar", label: "Radar Local" },
   { href: "/explorar", label: "Explorar" },
+  { href: "/destaques", label: "Ranking Semanal" },
+  { href: "/destaques/cadastrar", label: "Cadastrar Projeto" },
   { href: "/comunidades", label: "Comunidades" },
   { href: "#solucao", label: "Funcionalidades" },
   { href: "#planos", label: "Planos" },

@@ -581,6 +581,8 @@ export default function HomePage() {
             <Link href="/businesses" className="hover:text-[#C8A96B] transition-colors">Marketplace</Link>
             <Link href="/pricing" className="hover:text-[#C8A96B] transition-colors">Planos</Link>
             <Link href="/explorar" className="hover:text-[#C8A96B] transition-colors">Explorar</Link>
+            <Link href="/destaques" className="hover:text-[#C8A96B] transition-colors">Ranking Semanal</Link>
+            <Link href="/destaques/cadastrar" className="hover:text-[#C8A96B] transition-colors">Cadastrar Projeto</Link>
             <span className="text-slate-700 hidden sm:inline">·</span>
             <Link href="/politica-privacidade" className="hover:text-[#C8A96B] transition-colors">Política de Privacidade</Link>
             <Link href="/termos-de-servico" className="hover:text-[#C8A96B] transition-colors">Termos de Serviço</Link>

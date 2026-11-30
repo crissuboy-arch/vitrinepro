@@ -62,6 +62,8 @@ export default function ComunidadesPage() {
           </Link>
           <nav className="flex items-center gap-4 sm:gap-6 text-sm overflow-x-auto whitespace-nowrap">
             <Link href="/explorar" className="text-gray-200 hover:text-white">Explorar</Link>
+            <Link href="/destaques" className="text-gray-200 hover:text-white">Ranking Semanal</Link>
+            <Link href="/destaques/cadastrar" className="text-gray-200 hover:text-white">Cadastrar Projeto</Link>
             <Link href="/radar" className="text-gray-200 hover:text-white">Radar Local</Link>
             <Link href="/promocoes" className="text-gray-200 hover:text-white">Promoções</Link>
             <Link href="/orcamentos" className="text-gray-200 hover:text-white">Orçamentos</Link>

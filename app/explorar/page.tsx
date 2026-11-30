@@ -866,6 +866,8 @@ export default function ExplorarPage() {
             { href: "/promocoes", label: "⚡ Promoções", active: false },
             { href: "/orcamentos", label: "🧾 Pedidos de Orçamento", active: false },
             { href: "/comunidades", label: "👥 Comunidades", active: false },
+            { href: "/destaques", label: "🏆 Ranking Semanal", active: false },
+            { href: "/destaques/cadastrar", label: "➕ Cadastrar Projeto", active: false },
             { href: "/radar", label: "📰 Assunto do Dia", active: false },
           ].map((item) => (
             <Link
