@@ -37,3 +37,21 @@ export function scoreBusiness(b: RankableBusiness | null | undefined): number {
     Math.round((b.rating_average ?? 0) * 20)
   );
 }
+
+/**
+ * Vencedor de uma lista já ordenada por votos (desc) — Ranking & Discovery.
+ *
+ * Só há vencedor quando o primeiro tem votos > 0. Sem votos, a API
+ * devolve na mesma o primeiro aprovado ordenado por nome (votos da semana
+ * = 0) e ele NÃO é vencedor — mostrar «Sem vencedor registado» em vez
+ * de um vencedor com 0 votos. Usado por /destaques («Vencedores
+ * anteriores») para negócios e projetos.
+ *
+ * Cobertura: tests/ranking-winners.test.ts
+ */
+export function pickWinner<T extends { votes: number | null | undefined }>(
+  ranked: readonly T[] | null | undefined
+): T | null {
+  const first = ranked?.[0];
+  return first && (first.votes ?? 0) > 0 ? first : null;
+}

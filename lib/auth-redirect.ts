@@ -105,3 +105,99 @@ export async function fetchIsAdminClient(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Intenção pós-auth via sessionStorage (correção login ?next= → produção).
+ *
+ * O Supabase Auth só aceita redirectTo EXATOS na allowlist
+ * (Authentication → URL Configuration). Um redirectTo com query
+ * (?next=/admin) não casa e o Supabase volta ao Site URL
+ * (vitrinepro.digital) — por isso o login a partir de /login?next=/admin
+ * caía na produção. A intenção (next/plan) viaja agora em sessionStorage
+ * (mesma aba, morre com a aba) e o redirectTo fica limpo:
+ * `${origin}/auth/callback`. A query continua a ser aceite no callback
+ * (compatibilidade com links antigos).
+ *
+ * Cobertura: tests/ranking-auth-redirect.test.ts
+ */
+export const POST_AUTH_INTENT_KEY = "vp-post-auth-intent";
+
+export interface PostAuthIntent {
+  next: string | null;
+  plan: string | null;
+}
+
+type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function intentStorage(): StorageLike | null {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda a intenção antes do signInWithOAuth (falha silenciosa sem storage). */
+export function savePostAuthIntent(
+  nextPath: string | null | undefined,
+  plan: string | null | undefined,
+  storage: StorageLike | null = intentStorage()
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(
+      POST_AUTH_INTENT_KEY,
+      JSON.stringify({ next: nextPath ?? null, plan: plan ?? null })
+    );
+  } catch {
+    /* sem storage — o callback resolve sem next/plan */
+  }
+}
+
+/** Lê e consome a intenção guardada (null quando não há ou é inválida). */
+export function readPostAuthIntent(
+  storage: StorageLike | null = intentStorage()
+): PostAuthIntent | null {
+  if (!storage) return null;
+  let raw: string | null = null;
+  try {
+    raw = storage.getItem(POST_AUTH_INTENT_KEY);
+    storage.removeItem(POST_AUTH_INTENT_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const next = (parsed as Record<string, unknown>).next;
+    const plan = (parsed as Record<string, unknown>).plan;
+    return {
+      next: typeof next === "string" ? next : null,
+      plan: typeof plan === "string" ? plan : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** redirectTo limpo para o OAuth — SEM query (a allowlist do Supabase é exata). */
+export function buildOAuthCallbackUrl(origin: string): string {
+  return `${origin.replace(/\/+$/, "")}/auth/callback`;
+}
+
+/**
+ * Intenção final no callback: a query vence (compatibilidade com links
+ * antigos); sem query, vale a intenção guardada em sessionStorage.
+ */
+export function mergePostAuthIntent(
+  queryNext: string | null | undefined,
+  queryPlan: string | null | undefined,
+  stored: PostAuthIntent | null
+): PostAuthIntent {
+  return {
+    next: queryNext ?? stored?.next ?? null,
+    plan: queryPlan ?? stored?.plan ?? null,
+  };
+}

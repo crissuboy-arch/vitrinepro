@@ -10,7 +10,10 @@
  * «por implementar», nunca inventa); (e) visibilidade da página
  * /destaques — estado LOCAL do painel; a flag persistente fica pendente
  * (não existe tabela de configuração; não se inventa persistência);
- * (f) relatório de vencedores (Top 3 + exportar JSON).
+ * (f) relatório de vencedores (Top 3 + exportar JSON);
+ * (g) projetos — apagar (qualquer estado) com confirmação: apaga o
+ * projeto + contactos + votos + auditoria. Negócios e utilizadores
+ * nunca são apagados aqui.
  *
  * Todos os dados via /api/admin/ranking. Contactos (PII) só aparecem
  * aqui (rota admin); nunca em rotas públicas.
@@ -50,6 +53,14 @@ interface Suspicious {
   lastVote: string | null;
   flaggedVolume: boolean;
   flaggedBurst: boolean;
+}
+interface ProjectRow {
+  id: string;
+  title: string;
+  status: string;
+  category: string | null;
+  city: string | null;
+  created_at: string;
 }
 interface WeekRow {
   id: string;
@@ -92,6 +103,7 @@ function fmtWeekRange(start: string, end: string): string {
 
 export default function RankingPanel() {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [suspicious, setSuspicious] = useState<Suspicious[]>([]);
   const [totalVotes, setTotalVotes] = useState(0);
   const [weeks, setWeeks] = useState<WeekRow[]>([]);
@@ -112,12 +124,13 @@ export default function RankingPanel() {
 
   const load = useCallback(async (week?: string) => {
     try {
-      const [sRes, vRes, mRes] = await Promise.all([
+      const [sRes, vRes, mRes, pRes] = await Promise.all([
         fetch("/api/admin/ranking?section=submissions"),
         fetch(`/api/admin/ranking?section=votes${week ? `&week=${week}` : ""}`),
         fetch("/api/admin/ranking?section=metrics"),
+        fetch("/api/admin/ranking?section=projects"),
       ]);
-      if (sRes.status === 503 || vRes.status === 503 || mRes.status === 503) {
+      if (sRes.status === 503 || vRes.status === 503 || mRes.status === 503 || pRes.status === 503) {
         setNotReady(true);
         return;
       }
@@ -130,6 +143,8 @@ export default function RankingPanel() {
       }
       const mData = await mRes.json().catch(() => ({}));
       if (mRes.ok) setMetrics(mData as Metrics);
+      const pData = await pRes.json().catch(() => ({}));
+      if (pRes.ok) setProjects(pData.projects ?? []);
     } catch {
       setError("Erro ao carregar o ranking.");
     }
@@ -353,6 +368,58 @@ export default function RankingPanel() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* (g) Projetos — apagar (qualquer estado) */}
+      <div className="bg-white rounded-xl border border-[#E5E7EB] p-6">
+        <h3 className="font-display text-lg font-bold text-[#0F172A] mb-2">
+          Projetos do ranking ({projects.length})
+        </h3>
+        <p className="text-xs text-slate-500 mb-3">
+          Apagar remove o projeto, os contactos, os votos e a auditoria desse projeto. Negócios e utilizadores nunca
+          são apagados aqui. Ação irreversível — pede confirmação.
+        </p>
+        {projects.length === 0 && <p className="text-sm text-slate-600">Sem projetos no ranking.</p>}
+        <ol className="space-y-2">
+          {projects.map((p) => (
+            <li
+              key={p.id}
+              className="flex flex-wrap items-center gap-3 py-1.5 border-b border-slate-100 last:border-0 text-sm"
+            >
+              <span className="flex-grow text-[#0F172A]">
+                <strong>{p.title}</strong>{" "}
+                <span className="text-[#4B5563]">
+                  · {p.status}
+                  {p.category ? ` · ${p.category}` : ""}
+                  {p.city ? ` · ${p.city}` : ""} · {fmtDateTime(p.created_at)}
+                </span>
+              </span>
+              <button
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Apagar o projeto "${p.title}"? Remove também os contactos, os votos e a auditoria desse projeto. Esta ação não pode ser desfeita.`
+                    )
+                  )
+                    return;
+                  void act(
+                    () =>
+                      fetch("/api/admin/ranking", {
+                        method: "DELETE",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ projectId: p.id }),
+                      }),
+                    "Projeto apagado."
+                  );
+                }}
+                disabled={busy}
+                className={btnDanger}
+              >
+                Apagar
+              </button>
+            </li>
+          ))}
+        </ol>
       </div>
 
       {/* (b) Votos suspeitos — só leitura, nunca apaga */}

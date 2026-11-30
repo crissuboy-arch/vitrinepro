@@ -10,6 +10,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { trackSignUp } from "@/app/lib/analytics";
 import { pixelLead, pixelCompleteRegistration } from "@/app/lib/meta-pixel";
 import { resolvePostAuthTarget, fetchIsAdminClient } from "@/lib/auth-redirect";
+import { savePostAuthIntent, buildOAuthCallbackUrl } from "@/lib/auth-redirect";
 import { checkoutPlanParam } from "@/lib/plans";
 import { useHomeRedirect } from "@/components/auth/useHomeRedirect";
 
@@ -76,17 +77,16 @@ function LoginForm() {
   const fetchIsAdmin = fetchIsAdminClient;
 
   // Google OAuth: redireciona para o Google via Supabase Auth.
-  // O redirectTo preserva next/plan para o /auth/callback resolver o destino
-  // (next vence; merchant → dashboard; consumidor → /explorar, nunca onboarding forçado).
+  // O redirectTo é SEMPRE limpo (`${origin}/auth/callback`, sem query):
+  // a allowlist do Supabase é exata e um redirectTo com ?next= não casa —
+  // caía no Site URL (produção). A intenção (next/plan) viaja em
+  // sessionStorage e é lida pelo /auth/callback.
   const handleGoogleSignIn = async () => {
     setError("");
     setGoogleLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (nextPath) params.set("next", nextPath);
-      if (plan) params.set("plan", plan);
-      const redirectTo = `${window.location.origin}/auth/callback${params.toString() ? `?${params.toString()}` : ""}`;
-      await signInWithGoogle(redirectTo);
+      savePostAuthIntent(nextPath, plan);
+      await signInWithGoogle(buildOAuthCallbackUrl(window.location.origin));
       // signInWithOAuth redireciona o browser — não há retorno aqui.
     } catch (err: any) {
       console.error("[LOGIN] Google OAuth error:", err);

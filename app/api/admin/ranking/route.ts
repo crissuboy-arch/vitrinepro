@@ -1,9 +1,11 @@
 /**
  * /api/admin/ranking — Frente C (Ranking & Discovery).
  *
- * GET  ?section=submissions|votes|history|metrics|winners&week=YYYY-MM-DD
+ * GET  ?section=submissions|votes|history|metrics|winners|projects&week=YYYY-MM-DD
  * PATCH { action: "approve"|"reject", projectId, reason? }
  *       { action: "close-week", weekStart }
+ * DELETE { projectId } — apaga o projeto + contactos + votos + auditoria
+ *        (qualquer estado; negócios e utilizadores NUNCA são apagados)
  *
  * Acesso SÓ via service client (as tabelas ranking_* não têm policies —
  * RLS sem policies). Contactos (PII) só saem por aqui, nunca em rotas
@@ -98,6 +100,17 @@ export async function GET(req: Request) {
       return NextResponse.json({
         submissions: (data ?? []).map((p) => ({ ...p, contact: contacts[p.id as string] ?? null })),
       });
+    }
+
+    if (section === "projects") {
+      // Todos os projetos, qualquer estado — para o apagar no painel.
+      // Sem contactos (PII): o apagar não precisa deles.
+      const { data, error } = await client
+        .from("ranking_projects")
+        .select("id, title, status, category, city, created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return NextResponse.json({ projects: data ?? [] });
     }
 
     if (section === "votes") {
@@ -303,6 +316,75 @@ export async function PATCH(req: Request) {
   } catch (err) {
     if (isMissingTableError(err)) return notReadyResponse();
     console.error("[admin/ranking] PATCH falhou:", err);
+    return NextResponse.json({ error: "A operação falhou." }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE { projectId } — apaga UM projeto do ranking (qualquer estado)
+ * com TUDO o que lhe pertence: contactos (PII), votos e auditoria.
+ *
+ * Cascades na migration 20261130000031: ranking_votes.project_id e
+ * ranking_project_contacts.project_id têm ON DELETE CASCADE — apagar o
+ * projeto chegaria; os deletes explícitos tornam a operação determinista
+ * (e são obrigatórios para ranking_vote_audit, que NÃO tem FK).
+ * Negócios e utilizadores NUNCA são apagados aqui.
+ */
+export async function DELETE(req: Request) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+  const client = getServiceClient();
+  if (!client) return notReadyResponse();
+
+  let body: { projectId?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
+  }
+  const projectId = typeof body.projectId === "string" ? body.projectId : "";
+  if (!projectId) {
+    return NextResponse.json({ error: "projectId é obrigatório." }, { status: 400 });
+  }
+
+  try {
+    const [auditRes, votesRes, contactsRes] = await Promise.all([
+      client.from("ranking_vote_audit").delete({ count: "exact" }).eq("project_id", projectId),
+      client.from("ranking_votes").delete({ count: "exact" }).eq("project_id", projectId),
+      client.from("ranking_project_contacts").delete({ count: "exact" }).eq("project_id", projectId),
+    ]);
+    for (const r of [auditRes, votesRes, contactsRes]) if (r.error) throw r.error;
+
+    const { data, error } = await client
+      .from("ranking_projects")
+      .delete()
+      .eq("id", projectId)
+      .select("id, title")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      return NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });
+    }
+    adminLog("ranking:delete-project", {
+      projectId,
+      title: data.title,
+      auditRows: auditRes.count ?? 0,
+      votes: votesRes.count ?? 0,
+      by: auth.email,
+    });
+    return NextResponse.json({
+      ok: true,
+      deleted: {
+        projectId,
+        title: data.title,
+        auditRows: auditRes.count ?? 0,
+        votes: votesRes.count ?? 0,
+        contacts: contactsRes.count ?? 0,
+      },
+    });
+  } catch (err) {
+    if (isMissingTableError(err)) return notReadyResponse();
+    console.error("[admin/ranking] DELETE falhou:", err);
     return NextResponse.json({ error: "A operação falhou." }, { status: 500 });
   }
 }

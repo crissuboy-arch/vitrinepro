@@ -20,6 +20,7 @@ import {
   getSecondsToWeekEnd,
   formatWeekRangePt,
 } from "@/lib/ranking-week";
+import { pickWinner } from "@/lib/ranking";
 
 interface RankedBusiness {
   id: string;
@@ -173,10 +174,12 @@ export default function DestaquesPage() {
               const res = await fetch(`/api/ranking?week=${w.weekStart}&limit=1`);
               if (!res.ok) return { ...w, business: null, project: null };
               const json = (await res.json()) as RankingResponse;
+              // Só há vencedor com votos > 0 — sem votos, o primeiro da
+              // lista (0 votos) NÃO é vencedor (pickWinner → null).
               return {
                 ...w,
-                business: json.businesses?.[0] ?? null,
-                project: json.projects?.[0] ?? null,
+                business: pickWinner(json.businesses),
+                project: pickWinner(json.projects),
               };
             } catch {
               return { ...w, business: null, project: null };

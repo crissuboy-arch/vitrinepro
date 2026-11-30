@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { trackSignUp } from "@/app/lib/analytics";
 import { pixelCompleteRegistration } from "@/app/lib/meta-pixel";
 import { resolvePostAuthTarget } from "@/lib/auth-redirect";
+import { readPostAuthIntent, mergePostAuthIntent } from "@/lib/auth-redirect";
 import { checkoutPlanParam } from "@/lib/plans";
 
 /**
@@ -55,8 +56,16 @@ export default function AuthCallbackPage() {
         const urlParams = new URLSearchParams(window.location.search);
         // Launch gate: non-purchasable plans are not forwarded to the
         // dashboard (they would auto-start a checkout there).
-        const plan = checkoutPlanParam(urlParams.get("plan"));
-        const nextPath = urlParams.get("next");
+        // next/plan: a query vence (links antigos); sem query, vale a
+        // intenção guardada em sessionStorage pelo /login (o redirectTo
+        // OAuth é limpo — com ?next= o Supabase caía na produção).
+        const intent = mergePostAuthIntent(
+          urlParams.get("next"),
+          urlParams.get("plan"),
+          readPostAuthIntent()
+        );
+        const plan = checkoutPlanParam(intent.plan);
+        const nextPath = intent.next;
 
         if (!hasBusiness && !isAdmin) {
           trackSignUp("google");
